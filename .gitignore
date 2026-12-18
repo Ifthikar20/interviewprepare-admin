@@ -2,3 +2,8 @@ node_modules/
 .DS_Store
 *.log
 config.local.json
+infra/backend.hcl
+infra/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan

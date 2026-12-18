@@ -1,0 +1,6 @@
+# Copy to backend.hcl (not committed). The site's state bucket works: this state has a key of its own.
+bucket       = "<state bucket>"
+key          = "interview/admin-app/terraform.tfstate"
+region       = "us-east-1"
+encrypt      = true
+use_lockfile = true

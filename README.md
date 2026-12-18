@@ -39,7 +39,21 @@ to `http://localhost:5180` on the site (on a local site, in `api/.env`).
 
 `npm test` runs the tests.
 
-## Host it
+## Where it runs
+
+On AWS: a private S3 bucket behind CloudFront, on CloudFront's own address (`d….cloudfront.net`),
+described in `infra/main.tf`. CloudFront sends the headers listed below and caches nothing.
+
+- Set up once: copy `infra/backend.hcl.example` to `infra/backend.hcl` and fill in the state bucket,
+  then `terraform -chdir=infra init -backend-config=backend.hcl` and `terraform -chdir=infra apply`.
+  `terraform -chdir=infra output -raw url` prints the address.
+- Each change, once committed: `scripts/publish.sh "$(terraform -chdir=infra output -raw bucket)"`.
+  It uploads what the last commit holds of `index.html`, `config.json`, `favicon.svg` and `src/`,
+  and removes anything else from the bucket.
+- The site lists the address in `STAFF_APP_ORIGINS` (its `api_env` in `envs/staging.tfvars`), and
+  its admin must be on (`ADMIN_ENABLED`): see the site's `api/docs/staff-api.md`.
+
+## Host it somewhere else
 
 1. Put `index.html`, `config.json`, `favicon.svg` and `src/` on any static host with https (an S3
    bucket behind CloudFront, Cloudflare Pages, Netlify). Nothing else from this folder is needed.

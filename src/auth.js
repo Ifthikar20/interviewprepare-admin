@@ -8,7 +8,7 @@ const PENDING_MAX_MS = 15 * 60 * 1000;
 
 export const SIGN_IN_ERRORS = {
   not_staff: "That account isn't staff. Sign in with a staff account, or ask a superuser to make yours staff.",
-  mfa_missing: "Staff need an authenticator app. Add one on the site (Account, then Security), then sign in again.",
+  mfa_missing: "Staff need an authenticator app. Add one on the site's Account page, under Two-factor authentication, then sign in again.",
   invalid_request: "The site didn't accept the sign-in request. Try again.",
   state: "That sign-in was started somewhere else or has expired. Try again.",
   invalid_code: "The sign-in code had expired or was already used. Try again.",
