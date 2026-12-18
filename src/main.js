@@ -1,7 +1,7 @@
 // The app: sign-in, the frame (top bar, navigation, main) and the pages, one per address.
 
 import { ApiError, createApi } from "./api.js";
-import { clearSession, finishSignIn, loadSession, SIGN_IN_ERRORS, startSignIn } from "./auth.js";
+import { clearSession, loadSession, saveSession } from "./auth.js";
 import { loadConfig } from "./config.js";
 import { announce, h } from "./dom.js";
 import * as f from "./format.js";
@@ -16,6 +16,7 @@ import * as overview from "./pages/overview.js";
 import * as system from "./pages/system.js";
 import * as usage from "./pages/usage.js";
 import { href, parseRoute } from "./router.js";
+import { showSignIn } from "./signin.js";
 import { button, errorBox, pageHeader } from "./ui.js";
 
 const PAGES = [
@@ -30,30 +31,26 @@ const PAGES = [
 ];
 
 const app = document.getElementById("app");
-const state = { config: null, session: null, api: null, main: null, nav: null, lastKey: null, seq: 0, cache: new Map() };
+const state = { config: null, session: null, api: null, main: null, nav: null, lastKey: null, seq: 0, cache: new Map(), timer: 0 };
 
 function signedOut(reason) {
   clearSession();
+  clearTimeout(state.timer);
   state.session = null;
   state.cache.clear();
-  showSignIn(reason);
+  signIn(reason);
 }
 
-function showSignIn(errorCode) {
-  const message = errorCode ? SIGN_IN_ERRORS[errorCode] || SIGN_IN_ERRORS.invalid_request : null;
-  const site = state.config ? new URL(state.config.apiBase).host : "the site";
-  const go = button("Sign in", () => startSignIn(state.config.apiBase, window.location.hash), { kind: "primary" });
-  const main = h(
-    "main",
-    { id: "main", tabindex: "-1", class: "signin" },
-    h("h1", { tabindex: "-1" }, "JobPrepping admin"),
-    message ? h("div", { class: "notice notice-error", role: "alert" }, h("p", null, message)) : null,
-    h("ol", null, h("li", null, `Sign in on ${site} with a staff account and two-factor.`), h("li", null, "You come back here, signed in for up to 8 hours in this tab.")),
-    go,
-  );
-  app.replaceChildren(main);
-  document.title = "Sign in · JobPrepping admin";
-  (message ? main.querySelector("h1") : go)?.focus();
+function signIn(reason) {
+  showSignIn(app, {
+    apiBase: state.config.apiBase,
+    reason,
+    onSignedIn: (session) => {
+      saveSession(session);
+      state.session = session;
+      start(true);
+    },
+  });
 }
 
 function frame() {
@@ -163,6 +160,19 @@ async function route() {
   }
 }
 
+async function start(justSignedIn) {
+  f.setZone(state.session.staff.timeZone);
+  state.api = createApi(state.config.apiBase, () => state.session?.key, () => signedOut("signed_out"));
+  state.lastKey = null;
+  frame();
+  // The key ends on its own: sign out on time instead of failing on the next click.
+  clearTimeout(state.timer);
+  const left = new Date(state.session.expiresAt).getTime() - Date.now();
+  if (left > 0 && left < 2 ** 31) state.timer = setTimeout(() => signedOut("signed_out"), left);
+  await route();
+  if (justSignedIn) announce(`Signed in as ${state.session.staff.email}.`);
+}
+
 async function boot() {
   try {
     state.config = await loadConfig();
@@ -170,28 +180,13 @@ async function boot() {
     app.replaceChildren(h("main", { id: "main", class: "signin" }, h("h1", null, "JobPrepping admin"), errorBox(error)));
     return;
   }
-  const result = await finishSignIn(state.config.apiBase);
-  if (result && result.error) {
-    showSignIn(result.error);
-    return;
-  }
+  window.addEventListener("hashchange", route);
   state.session = loadSession();
   if (!state.session) {
-    showSignIn(null);
+    signIn(null);
     return;
   }
-  f.setZone(state.session.staff.timeZone);
-  state.api = createApi(state.config.apiBase, () => state.session?.key, () => signedOut("signed_out"));
-  if (result && result.ok && result.returnTo && result.returnTo.startsWith("#/")) {
-    window.history.replaceState(null, "", `${window.location.pathname}${result.returnTo}`);
-  }
-  frame();
-  window.addEventListener("hashchange", route);
-  // The key ends on its own: sign out on time instead of failing on the next click.
-  const left = new Date(state.session.expiresAt).getTime() - Date.now();
-  if (left > 0 && left < 2 ** 31) setTimeout(() => signedOut("signed_out"), left);
-  await route();
-  if (result && result.ok) announce(`Signed in as ${state.session.staff.email}.`);
+  await start(false);
 }
 
 boot();

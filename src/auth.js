@@ -1,109 +1,89 @@
-// Signing in: an authorization code with PKCE (docs/staff-api.md in the site's repository).
-// The site's own sign-in page (with its two-factor step) does the signing in; this app only ever
-// holds the short-lived key it gets back, in this tab's sessionStorage.
+// Signing in on this app's own form (docs/staff-api.md "Signing in" in the site's repository): email
+// and password, then the authenticator app's code, or setting the app up the first time. The
+// password and the ticket between the steps live only in the page while the form is open; this app
+// keeps nothing but the short-lived key it gets back, in this tab's sessionStorage.
 
-const PENDING = "jp-admin:pending";
 const SESSION = "jp-admin:session";
-const PENDING_MAX_MS = 15 * 60 * 1000;
 
-export const SIGN_IN_ERRORS = {
-  not_staff: "That account isn't staff. Sign in with a staff account, or ask a superuser to make yours staff.",
-  mfa_missing: "Staff need an authenticator app. Add one on the site's Account page, under Two-factor authentication, then sign in again.",
-  invalid_request: "The site didn't accept the sign-in request. Try again.",
-  state: "That sign-in was started somewhere else or has expired. Try again.",
-  invalid_code: "The sign-in code had expired or was already used. Try again.",
+const PATHS = { password: "/api/staff/sign-in", code: "/api/staff/sign-in/code", setup: "/api/staff/sign-in/setup" };
+
+export const MESSAGES = {
   unreachable: "The site didn't answer. Check this app's address is in STAFF_APP_ORIGINS on the site.",
+  closed: "The site's staff sign-in is off. Check STAFF_APP_ORIGINS and ADMIN_ENABLED on the site.",
   signed_out: "You were signed out: the key ended or was taken back. Sign in again.",
+  email: "Enter your email.",
+  password: "Enter your password.",
+  code: "Enter the code.",
+  saved: "Tick the box once the codes are saved.",
 };
 
-export function base64url(bytes) {
-  let text = "";
-  for (const b of bytes) text += String.fromCharCode(b);
-  return btoa(text).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
+/** The field an answer from the site is about, so the form can mark it. */
+const FIELD_OF = { wrong_password: "password", email_unchecked: "email", wrong_code: "code" };
 
-export function randomString(byteCount) {
-  return base64url(crypto.getRandomValues(new Uint8Array(byteCount)));
-}
+/** Answers after which the form starts again from the email and password. */
+export const START_AGAIN = new Set(["expired", "already_set_up"]);
 
-/** The S256 code challenge for a verifier. */
-export async function challengeFor(verifier) {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
-  return base64url(new Uint8Array(digest));
-}
-
-/** Where the site sends the browser back: this page, without its query or hash. */
-export function redirectUri(location) {
-  return `${location.origin}${location.pathname}`;
-}
-
-/** The site's authorize address for a new sign-in, and what to remember until it comes back. */
-export async function beginSignIn(apiBase, location, returnTo) {
-  const verifier = randomString(48);
-  const state = randomString(24);
-  const url = new URL("/api/staff/authorize", apiBase);
-  url.searchParams.set("redirect_uri", redirectUri(location));
-  url.searchParams.set("state", state);
-  url.searchParams.set("code_challenge", await challengeFor(verifier));
-  url.searchParams.set("code_challenge_method", "S256");
-  return { url: url.href, pending: { verifier, state, returnTo, at: Date.now() } };
-}
-
-export async function startSignIn(apiBase, returnTo = "") {
-  const { url, pending } = await beginSignIn(apiBase, window.location, returnTo);
-  sessionStorage.setItem(PENDING, JSON.stringify(pending));
-  window.location.assign(url);
-}
-
-/** What came back in the address: null when this isn't a sign-in coming back. */
-export function readCallback(search) {
-  const params = new URLSearchParams(search);
-  if (!params.has("code") && !params.has("error")) return null;
-  return { code: params.get("code"), error: params.get("error"), state: params.get("state") };
-}
-
-/** Checks a callback against what this tab started: an error code, or null when it matches. */
-export function checkCallback(callback, pending, now = Date.now()) {
-  if (!pending || !callback.state || callback.state !== pending.state || now - pending.at > PENDING_MAX_MS) return "state";
-  if (callback.error) return Object.hasOwn(SIGN_IN_ERRORS, callback.error) ? callback.error : "invalid_request";
-  if (!callback.code) return "invalid_request";
-  return null;
-}
-
-/**
- * Finishes a sign-in coming back from the site: {ok, returnTo} or {error}; null when the address
- * holds no sign-in. The code is taken out of the address straight away.
- */
-export async function finishSignIn(apiBase) {
-  const callback = readCallback(window.location.search);
-  if (!callback) return null;
-  window.history.replaceState(null, "", `${window.location.pathname}${window.location.hash}`);
-  let pending = null;
-  try {
-    pending = JSON.parse(sessionStorage.getItem(PENDING) || "null");
-  } catch {
-    pending = null;
-  }
-  sessionStorage.removeItem(PENDING);
-  const problem = checkCallback(callback, pending);
-  if (problem) return { error: problem };
-  let response;
-  try {
-    response = await fetch(new URL("/api/staff/token", apiBase), {
+/** The request for one step of the form; nothing but this JSON goes, and no cookies. */
+export function signInRequest(apiBase, step, body) {
+  return {
+    url: new URL(PATHS[step], apiBase).href,
+    init: {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ code: callback.code, codeVerifier: pending.verifier, redirectUri: redirectUri(window.location) }),
+      body: JSON.stringify(body),
       credentials: "omit",
       cache: "no-store",
       referrerPolicy: "no-referrer",
-    });
+      redirect: "error",
+    },
+  };
+}
+
+/** What the site answered: {data} when it worked, else {code, message, field}. */
+export function readAnswer(status, data) {
+  if (status >= 200 && status < 300 && data && typeof data === "object") return { data };
+  if (status === 404) return { code: "closed", message: MESSAGES.closed, field: null };
+  const code = data && typeof data.code === "string" ? data.code : "unreachable";
+  const message = data && typeof data.error === "string" && data.error ? data.error : MESSAGES.unreachable;
+  return { code, message, field: FIELD_OF[code] ?? null };
+}
+
+export async function postSignIn(apiBase, step, body) {
+  const { url, init } = signInRequest(apiBase, step, body);
+  let response;
+  try {
+    response = await fetch(url, init);
   } catch {
-    return { error: "unreachable" };
+    return { code: "unreachable", message: MESSAGES.unreachable, field: null };
   }
-  if (!response.ok) return { error: response.status === 400 ? "invalid_code" : "unreachable" };
-  const data = await response.json();
-  saveSession({ key: data.key, expiresAt: data.expiresAt, staff: data.staff });
-  return { ok: true, returnTo: pending.returnTo || "" };
+  let data = null;
+  try {
+    data = await response.json();
+  } catch {
+    data = null;
+  }
+  return readAnswer(response.status, data);
+}
+
+/** The key from an answer, ready for saveSession; null when the answer holds no key. */
+export function sessionFrom(data) {
+  if (!data || typeof data.key !== "string" || !data.key || !data.staff || !data.expiresAt) return null;
+  return { key: data.key, expiresAt: data.expiresAt, staff: data.staff };
+}
+
+/** The QR code only as the site makes it: an SVG picture inside the answer, nothing fetched. */
+export function safeQr(value) {
+  return typeof value === "string" && /^data:image\/svg\+xml;base64,[A-Za-z0-9+/]+={0,2}$/.test(value) ? value : null;
+}
+
+/** A setup key in groups of four, easier to type into an app. */
+export function groupSecret(secret) {
+  return (String(secret).replace(/\s+/g, "").match(/.{1,4}/g) || []).join(" ");
+}
+
+/** The recovery codes as a text file's contents. */
+export function recoveryText(codes, email, site) {
+  return [`JobPrepping admin recovery codes for ${email} (${site})`, "Each code signs you in once.", "", ...codes, ""].join("\n");
 }
 
 export function saveSession(session) {

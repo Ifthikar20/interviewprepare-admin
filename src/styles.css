@@ -131,7 +131,7 @@ main.is-loading > * { opacity: 0.55; transition: opacity 0.2s; }
 .field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .field label { font-size: 0.85rem; color: var(--ink-2); font-weight: 600; }
 .req { font-weight: 400; }
-input[type="text"], input[type="search"], input[type="number"], select {
+input[type="text"], input[type="search"], input[type="number"], input[type="email"], input[type="password"], select {
   font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--axis); border-radius: 6px; padding: 6px 9px; min-height: 36px; max-width: 100%;
 }
 input[aria-invalid="true"] { border-color: var(--error-ink); box-shadow: 0 0 0 1px var(--error-ink); }
@@ -239,12 +239,24 @@ table.data td:has(.bar-track) { width: 45%; }
 
 /* ---- sign-in --------------------------------------------------------------------------------- */
 
-.signin { max-width: 480px; margin: 12vh auto 0; padding: 28px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
-.signin h1 { margin-bottom: 8px; }
-.signin ol { padding-left: 1.3em; margin: 12px 0 20px; color: var(--ink-2); }
-.signin ol li { margin: 4px 0; }
+.signin { width: auto; max-width: 440px; margin: 10vh auto 24px; padding: 28px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
+.signin h1 { margin-bottom: 18px; }
+.signin h2 { font-size: 1.1rem; margin: 0 0 8px; }
+.signin-line { color: var(--ink-2); margin: 0 0 14px; }
+.signin-form .field { margin: 0 0 14px; }
+.signin-form input[type="email"], .signin-form input[type="password"], .signin-form input[type="text"] { width: 100%; }
+.signin-form .actions { align-items: center; margin: 18px 0 0; }
+.setup-steps { padding-left: 1.3em; margin: 0 0 6px; }
+.setup-steps li { margin: 0 0 6px; }
+.qr { display: block; width: 200px; height: 200px; margin: 6px 0 10px; padding: 8px; background: #ffffff; border: 1px solid var(--border); border-radius: 6px; }
+.setup-key, .codes code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; letter-spacing: 0.04em; overflow-wrap: anywhere; }
+.codes { list-style: none; padding: 0; margin: 0 0 14px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 16px; font-size: 1.05rem; }
+@media (max-width: 480px) {
+  .signin { margin: 16px 10px; padding: 20px; }
+}
 
 @media (forced-colors: active) {
   .bar, .key-line { forced-color-adjust: none; background: CanvasText; }
+  .qr { forced-color-adjust: none; background: #ffffff; }
   .chart-svg .line { stroke: CanvasText; }
 }

@@ -3,7 +3,7 @@
 Staff-only admin app for [JobPrepping](https://jobprepping.com). It is a static page: it holds no
 database password and no AWS keys. It reads the site's staff API (`/api/staff/`, documented in the
 site's repository at `api/docs/staff-api.md`) with a short-lived key that the site gives a staff
-member after they sign in there, two-factor included.
+member who signs in on this app's own form, two-factor included.
 
 No build step and no dependencies: plain JavaScript modules, Node only to run it locally and test.
 
@@ -79,8 +79,14 @@ described in `infra/main.tf`. CloudFront sends the headers listed below and cach
 
 ## Signing in, and what stays where
 
-- Sign in sends you to the site's own sign-in page; the site sends you back with a one-minute code,
-  which this app trades for a key (authorization code with PKCE). The app never sees a password.
+- The app has its own sign-in form: email and password, then the 6-digit code from an
+  authenticator app, or one of its recovery codes. It checks them against the site's own accounts,
+  with the site's own lockouts (5 wrong passwords, or 5 wrong codes, in 5 minutes), and never goes
+  to the site's pages.
+- A staff account with no authenticator app sets one up on the form the first time: scan the QR
+  code (or type the key), enter the code it shows, then save the 10 recovery codes it is given once.
+- The password and the step in between stay in the page only while the form is open; nothing of
+  them is kept.
 - The key lives in this tab's `sessionStorage` only: closing the tab forgets it, and it ends after
   8 hours at most (or sooner, with the site's two-factor window). Sign out takes it back on the site.
 - Only staff accounts get a key, only while the site's admin is on, and from its allowed addresses
