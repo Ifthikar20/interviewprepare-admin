@@ -1,0 +1,11 @@
+{
+  "name": "interviewprepare-admin",
+  "private": true,
+  "description": "JobPrepping's staff admin app: a static page that reads the site's staff API.",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node scripts/serve.mjs",
+    "test": "node --test"
+  }
+}
