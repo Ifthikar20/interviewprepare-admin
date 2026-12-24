@@ -7,6 +7,8 @@ import { daysFrom, periodText, personLink } from "./common.js";
 export async function render({ api, params, go }) {
   const days = daysFrom(params);
   const b = await api.get("billing", { days });
+  // An API from before payments moved to Polar calls the paid orders `invoices`.
+  const orders = b.orders ?? b.invoices;
   const sw = b.switches;
   const per = b.credits.perDay;
   const inPeriod = `in ${days} days`;
@@ -18,8 +20,8 @@ export async function render({ api, params, go }) {
     filters(periodField(days, (n) => go("billing", { days: n }))),
     tiles([
       { label: "Credits people hold", value: f.num(b.credits.outstanding), sub: `${f.num(b.credits.accountsWithCredits)} accounts` },
-      { label: "Paid invoices", value: f.num(b.invoices.count), sub: inPeriod },
-      { label: "Paid", value: f.cents(b.invoices.amountCents), sub: inPeriod },
+      { label: "Paid orders", value: f.num(orders.count), sub: inPeriod },
+      { label: "Paid", value: f.cents(orders.amountCents), sub: inPeriod },
       { label: "Active plans", value: f.num(b.subscriptions.active.length) },
     ]),
     grid(
@@ -27,7 +29,7 @@ export async function render({ api, params, go }) {
         "Switches",
         facts([
           ["Credits enforced", onOff(sw.creditsEnforced)],
-          ["Payments (Stripe) set up", onOff(sw.paymentsConfigured)],
+          ["Payments (Polar) set up", onOff(sw.paymentsConfigured)],
           ["Test purchases", onOff(sw.testPurchases)],
           ["Free credits for a new account", f.num(sw.freeCredits)],
         ]),
@@ -85,16 +87,15 @@ export async function render({ api, params, go }) {
         }),
       ),
       card(
-        "Stripe events",
+        "Polar events",
         table({
-          caption: "Newest Stripe events",
+          caption: "Newest Polar events",
           empty: "None received.",
-          rows: b.stripeEvents,
+          rows: b.polarEvents,
           columns: [
             { label: "Event", cell: (e) => h("span", { class: "mono" }, e.type) },
             { label: "Received", nowrap: true, cell: (e) => f.dateTime(e.receivedAt) },
             { label: "Outcome", cell: (e) => f.words(e.outcome) },
-            { label: "Mode", cell: (e) => (e.livemode ? "Live" : "Test") },
           ],
         }),
       ),

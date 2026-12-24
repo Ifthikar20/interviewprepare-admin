@@ -16,7 +16,7 @@ No build step and no dependencies: plain JavaScript modules, Node only to run it
 | Interviews | per day, by role and company, scores and bands, recommendations, lengths, types, statuses, the ones that failed and why; a filterable list; each interview's grading, calls and events |
 | Usage | the counts the site records (`api/analytics/`), per UTC day, per event |
 | Jobs and resumes | applications, prep jobs and failed builds, job alerts, openings and failing job boards, resumes by source |
-| Billing | credits held and spent, the switches, plans, Stripe events, the credit ledger |
+| Billing | credits held and spent, the switches, plans, Polar events, the credit ledger |
 | Companies | company hiring (switched off on the live site): companies, demo requests, company emails |
 | System | the live API and web versions, health checks, what is running on the server now, the worker and its periodic tasks, queues, switches, what failed lately, AI spend |
 
