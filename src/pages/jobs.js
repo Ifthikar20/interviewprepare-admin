@@ -58,7 +58,6 @@ export async function render({ api, params, go }) {
           ["Newest seen", f.dateTime(jobs.openings.newestSeenAt)],
           ["Boards checked", `${f.num(jobs.boards.total)}, ${f.num(jobs.boards.ok)} fine, ${f.num(jobs.boards.failing)} failing`],
           ["Last check", f.dateTime(jobs.boards.lastCheckedAt)],
-          ["BLS occupation figures", `${f.num(jobs.occupations.rows)} rows, fetched ${f.dateOnly(jobs.occupations.fetchedAt) || "never"}`],
         ]),
         barTable({ caption: "Openings by board type", labelHeader: "Board", valueLabel: "Openings", rows: jobs.openings.bySource.map((s) => ({ label: f.words(s.source), value: s.count })) }),
       ),
